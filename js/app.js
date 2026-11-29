@@ -35,6 +35,7 @@
     imported: null,
     answers: {},
     filters: defaultFilters(),
+    period: 'recent',     // never saved: the app always opens on the last month
     revealed: null,       // id of the vote just answered, kept on screen
     historyFilter: 'voted',
     historyLimit: PAGE_SIZE,
@@ -111,9 +112,16 @@
     return true;
   }
 
-  function queue() {
+  /** Undecided votes matching the filters, split into the last month and before. */
+  function queues() {
+    const cutoff = Score.recentCutoff(new Date());
     const pending = state.data.votes.filter((v) => !state.answers[v.id] && matchesFilters(v));
-    return state.filters.order === 'old' ? pending.reverse() : pending;
+    if (state.filters.order === 'old') pending.reverse();
+    return {
+      cutoff,
+      recent: pending.filter((v) => v.d > cutoff),
+      older: pending.filter((v) => v.d <= cutoff),
+    };
   }
 
   // ---------- shared pieces ----------
@@ -206,8 +214,46 @@
       h('button', { type: 'button', class: 'plain', onclick: () => update(() => { state.filters = Object.assign(f, defaultFilters()); }) }, 'Repor filtros'));
   }
 
+  function showPeriod(period) {
+    state.period = period;
+    state.revealed = null;
+    render();
+    window.scrollTo({ top: 0 });
+  }
+
+  function periodTabs(lists) {
+    const tab = (key, label) => h('button', {
+      type: 'button', class: 'plain', 'data-period': key, 'aria-pressed': String(state.period === key),
+      onclick: () => showPeriod(key),
+    }, `${label} (${lists[key].length})`);
+    return h('div', { class: 'tabs', role: 'group', 'aria-label': 'Período' },
+      tab('recent', 'Último mês'), tab('older', 'Anteriores'));
+  }
+
+  function emptyQueue(lists) {
+    if (state.period === 'older') {
+      return h('article', { class: 'card empty' },
+        h('h2', {}, 'Não há votações anteriores por decidir'),
+        h('p', {}, 'Altere os filtros ou reveja as votações saltadas no separador «Histórico».'));
+    }
+    const recent = state.data.votes.filter((v) => v.d > lists.cutoff);
+    const hidden = recent.filter((v) => !state.answers[v.id] && !matchesFilters(v)).length;
+    const latest = state.data.votes[0]?.d;
+    return h('article', { class: 'card empty' },
+      h('h2', {}, recent.length ? 'Está em dia' : 'Não há votações com menos de um mês'),
+      recent.length
+        ? h('p', {}, 'Não tem votações do último mês por decidir com estes filtros.',
+          hidden ? ` Os filtros escondem ${hidden}.` : '')
+        : h('p', {}, latest ? `Os dados vão até ${formatDate(latest)}. ` : '',
+          h('a', { href: '#dados' }, 'Atualizar votações')),
+      lists.older.length ? h('button', {
+        type: 'button', class: 'primary', id: 'go-older', onclick: () => showPeriod('older'),
+      }, `Ver votações anteriores (${lists.older.length})`) : null);
+  }
+
   function viewVote() {
-    const pending = queue();
+    const lists = queues();
+    const pending = lists[state.period];
     const revealed = state.revealed && state.data.votes.find((v) => v.id === state.revealed);
     const vote = revealed || pending[0];
     const answered = Object.values(state.answers).filter((a) => a.c !== 'S').length;
@@ -216,9 +262,7 @@
       `${plural(answered, 'voto dado', 'votos dados')} · ${plural(pending.length, 'votação por decidir', 'votações por decidir')}`);
 
     if (!vote) {
-      return [filterPanel(), header, h('article', { class: 'card empty' },
-        h('h2', {}, 'Não há votações por decidir'),
-        h('p', {}, 'Altere os filtros, reveja as votações saltadas no separador «Histórico» ou importe dados mais recentes em «Dados».'))];
+      return [periodTabs(lists), filterPanel(), header, emptyQueue(lists)];
     }
 
     const pick = (code) => {
@@ -236,6 +280,7 @@
     };
 
     return [
+      periodTabs(lists),
       filterPanel(),
       header,
       h('article', { class: 'card' },

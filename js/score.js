@@ -50,7 +50,20 @@
     return 'principal';
   }
 
-  const api = { points, proximity, stage };
+  /**
+   * The date one calendar month before `today` (local time) as YYYY-MM-DD.
+   * Votes dated after it are less than a month old. 31 March gives 28/29 February.
+   */
+  function recentCutoff(today) {
+    const year = today.getFullYear();
+    const month = today.getMonth() - 1;
+    const day = Math.min(today.getDate(), new Date(year, month + 1, 0).getDate());
+    const date = new Date(year, month, day);
+    const two = (n) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+  }
+
+  const api = { points, proximity, stage, recentCutoff };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VPScore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

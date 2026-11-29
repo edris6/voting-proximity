@@ -105,6 +105,14 @@ test('groups phases', () => {
   assert.equal(Score.stage({ f: 'Votação Deliberação', ds: 'Requerimento do PSD' }), 'processo');
 });
 
+test('finds the date one month back, also at month and year ends', () => {
+  const cutoff = (y, m, d) => Score.recentCutoff(new Date(y, m - 1, d));
+  assert.equal(cutoff(2026, 11, 29), '2026-10-29');
+  assert.equal(cutoff(2026, 3, 31), '2026-02-28');
+  assert.equal(cutoff(2028, 3, 30), '2028-02-29');
+  assert.equal(cutoff(2027, 1, 15), '2026-12-15');
+});
+
 test('drops malformed stored answers', () => {
   const clean = Store.cleanAnswers({ 1: { c: 'F', t: 5 }, 2: { c: 'Z' }, abc: { c: 'F' }, 3: null });
   assert.deepEqual(clean, { 1: { c: 'F', t: 5 } });
