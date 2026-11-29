@@ -105,14 +105,22 @@ update script and the tests, and commits `data/votes.js` if it changed.
 - **Try it now:** *Actions* → *Update votes* → *Run workflow*.
 - **How often:** edit the `cron` line, which uses UTC. For example,
   `'23 6 * * 1'` runs on Mondays only. GitHub may start scheduled runs late.
-- **New legislature:** the run fails on purpose because earlier votes would
+
+### Things to know
+
+- **Your static server won't update by itself.** After the workflow commits new
+  data, run this and upload `dist/`:
+
+  ```sh
+  git pull --rebase && node scripts/build.mjs
+  ```
+
+- **Pull before your own pushes**, with `git pull --rebase`, because the workflow
+  adds commits on GitHub.
+- **A new legislature makes the run fail on purpose**, because earlier votes would
   disappear. Check the data, then run the workflow with *force* ticked.
-- **Your copy:** the workflow adds commits on GitHub, so run `git pull --rebase`
-  before pushing your own changes.
-- In public repositories, GitHub turns off scheduled workflows after 60 days
-  without repository activity. Re-enable it under *Actions*.
-- The workflow does not upload anything to your static server. After it commits,
-  pull, run `node scripts/build.mjs` and upload `dist/`.
+- **Public repositories:** GitHub turns off scheduled workflows after 60 days
+  without repository activity. Re-enable the workflow under *Actions*.
 
 ## What counts
 
