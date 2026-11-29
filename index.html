@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- The page cannot make network requests: everything comes from this folder. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>O Meu Voto · Parlamento</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <h1>O Meu Voto</h1>
+    <p>Vote como se fosse deputado e veja de que partido está mais perto.</p>
+    <nav aria-label="Principal">
+      <a href="#votar">Votar</a>
+      <a href="#resultados">Proximidade</a>
+      <a href="#historico">Histórico</a>
+      <a href="#dados">Dados</a>
+    </nav>
+  </header>
+  <main id="main">
+    <noscript>Esta aplicação precisa de JavaScript.</noscript>
+  </main>
+  <script src="data/votes.js"></script>
+  <script src="js/parser.js"></script>
+  <script src="js/score.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
