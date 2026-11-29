@@ -89,6 +89,31 @@ read its files). There are two ways to update it:
    If you imported files in the app before, use *Remover dados importados* so the
    older import does not override the new snapshot.
 
+   The file is only written when something changed. A run takes about 20 seconds,
+   nearly all of it waiting for parlamento.pt to prepare its 100 MB file. The
+   server offers no way to ask whether it changed, so every run downloads it
+   (compressed). Both datasets are fetched at once, with up to three attempts per
+   request. If the new data would drop more than 2% of the earlier votes, nothing
+   is written unless you add `--force`.
+
+## Automatic updates with GitHub Actions
+
+`.github/workflows/update-data.yml` runs every day at 06:23 UTC. It runs the
+update script and the tests, and commits `data/votes.js` if it changed.
+
+- **Turn it on:** push the repository to GitHub. There are no secrets to set up.
+- **Try it now:** *Actions* → *Update votes* → *Run workflow*.
+- **How often:** edit the `cron` line, which uses UTC. For example,
+  `'23 6 * * 1'` runs on Mondays only. GitHub may start scheduled runs late.
+- **New legislature:** the run fails on purpose because earlier votes would
+  disappear. Check the data, then run the workflow with *force* ticked.
+- **Your copy:** the workflow adds commits on GitHub, so run `git pull --rebase`
+  before pushing your own changes.
+- In public repositories, GitHub turns off scheduled workflows after 60 days
+  without repository activity. Re-enable it under *Actions*.
+- The workflow does not upload anything to your static server. After it commits,
+  pull, run `node scripts/build.mjs` and upload `dist/`.
+
 ## What counts
 
 - Plenary votes from the *Iniciativas* and *Atividades* files. Committee votes

@@ -1,0 +1,46 @@
+name: Update votes
+
+on:
+  schedule:
+    - cron: '23 6 * * *' # every day at 06:23 UTC
+  workflow_dispatch: # "Run workflow" button
+    inputs:
+      force:
+        description: Accept data that drops earlier votes (new legislature)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # to commit the new data
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Download and convert the official data
+        run: node scripts/update-data.mjs ${{ inputs.force && '--force' || '' }}
+
+      - name: Test
+        run: node --test
+
+      - name: Commit if the data changed
+        run: |
+          if git diff --quiet -- data/votes.js; then
+            echo "No new data."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update vote data" -- data/votes.js
+          git push
