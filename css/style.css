@@ -39,8 +39,8 @@ header p { margin: 0 0 .75rem; color: var(--muted); }
 h2 { font-size: 1.25rem; line-height: 1.35; margin: .25rem 0 .75rem; }
 h3 { font-size: 1.05rem; line-height: 1.4; margin: .25rem 0 .5rem; }
 a { color: var(--accent); }
-nav { display: flex; gap: .25rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; overflow-x: auto; }
-nav a { padding: .5rem .75rem; text-decoration: none; color: var(--muted); border-bottom: 3px solid transparent; }
+nav { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
+nav a { padding: .5rem .6rem; text-decoration: none; color: var(--muted); border-bottom: 3px solid transparent; }
 nav a[aria-current] { color: var(--ink); border-color: var(--accent); font-weight: 600; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: 1.25rem; margin: 0 0 1rem; overflow-wrap: anywhere; }
