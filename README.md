@@ -12,13 +12,17 @@ and no server.
 
 - **Votar**: each vote offers *A favor*, *Abstenção*, *Contra* or *Saltar*
   (keys 1–4). Party positions and the result appear only after you answer.
+- **Importância** (optional): mark how much a vote matters to you, before or
+  after answering: *Pouca* ×0,5, *Normal* ×1 (default), *Muita* ×2,
+  *Essencial* ×3.
 - Votes **less than one month old** come first. Older ones are under
   *Anteriores* and are never shown unless you ask for them.
 - By default, unanimous votes, article-by-article votes and procedural requests
   are hidden. Change this under *Filtros*.
 - **Proximidade**: same choice = 1 point, one side abstaining = 0.5, yes against
   no = 0. The percentage is the average over the votes both you and the party
-  took part in.
+  took part in, weighted by importance. The counts shown next to it are not
+  weighted.
 - **Histórico**: change or delete answers, and bring skipped votes back.
 
 ## Privacy

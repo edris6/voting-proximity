@@ -10,12 +10,14 @@
 
   /**
    * @param votes   dataset votes
-   * @param answers { [voteId]: { c: 'F' | 'A' | 'C' | 'S' } }  ('S' = skipped)
-   * @returns parties ordered from closest to furthest
+   * @param answers { [voteId]: { c: 'F' | 'A' | 'C' | 'S', w?: number } }
+   *                'S' = skipped; w = importance of the vote (1 when absent)
+   * @returns parties ordered from closest to furthest. `percent` is weighted by
+   *          importance; `compared`, `same`, `partial` and `opposite` are counts.
    */
   function proximity(votes, answers, parties) {
     const totals = new Map(parties.map((party) => [party, {
-      party, points: 0, compared: 0, same: 0, partial: 0, opposite: 0, matches: [],
+      party, points: 0, weight: 0, compared: 0, same: 0, partial: 0, opposite: 0, matches: [],
     }]));
 
     for (const vote of votes) {
@@ -25,17 +27,19 @@
         const total = totals.get(party);
         if (!total) continue;
         const value = points(answer.c, stance);
-        total.points += value;
+        const weight = answer.w || 1;
+        total.points += weight * value;
+        total.weight += weight;
         total.compared += 1;
         if (value === 1) total.same += 1;
         else if (value === 0.5) total.partial += 1;
         else total.opposite += 1;
-        total.matches.push({ vote, mine: answer.c, theirs: stance, value });
+        total.matches.push({ vote, mine: answer.c, theirs: stance, value, weight });
       }
     }
 
     return [...totals.values()]
-      .map((t) => ({ ...t, percent: t.compared ? (100 * t.points) / t.compared : null }))
+      .map((t) => ({ ...t, percent: t.weight ? (100 * t.points) / t.weight : null }))
       .sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1)
         || b.compared - a.compared
         || a.party.localeCompare(b.party));

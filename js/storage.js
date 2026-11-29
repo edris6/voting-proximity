@@ -4,6 +4,7 @@
 
   const KEYS = { answers: 'vp.answers', filters: 'vp.filters', data: 'vp.data' };
   const CHOICES = ['F', 'A', 'C', 'S'];
+  const WEIGHTS = [0.5, 2, 3]; // importance other than the normal 1, which is not stored
 
   /** Returns { value, error }. Unreadable content is set aside, never discarded. */
   function read(key, fallback) {
@@ -40,6 +41,7 @@
     for (const [id, answer] of Object.entries(value)) {
       if (/^\d+$/.test(id) && answer && CHOICES.includes(answer.c)) {
         out[id] = { c: answer.c, t: Number(answer.t) || 0 };
+        if (answer.c !== 'S' && WEIGHTS.includes(answer.w)) out[id].w = answer.w;
       }
     }
     return out;

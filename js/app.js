@@ -19,6 +19,12 @@
     PSD: '#f28c00', CH: '#25306b', PS: '#e8559a', IL: '#00a6d6', L: '#7ab51d',
     PCP: '#d0021b', 'CDS-PP': '#0a74c9', BE: '#8b1538', PAN: '#0f8a8a', JPP: '#2fae8f',
   };
+  const IMPORTANCE = [
+    { weight: 0.5, label: 'Pouca', factor: '×0,5' },
+    { weight: 1, label: 'Normal', factor: '×1' },
+    { weight: 2, label: 'Muita', factor: '×2' },
+    { weight: 3, label: 'Essencial', factor: '×3' },
+  ];
   const PAGE_SIZE = 40;
   const MIN_SAMPLE = 20;
 
@@ -37,6 +43,7 @@
     filters: defaultFilters(),
     period: 'recent',     // never saved: the app always opens on the last month
     revealed: null,       // id of the vote just answered, kept on screen
+    draftWeights: {},     // importance picked before answering
     historyFilter: 'voted',
     historyLimit: PAGE_SIZE,
     openParty: null,
@@ -94,8 +101,25 @@
   }
 
   function answer(vote, choice) {
-    if (choice) state.answers[vote.id] = { c: choice, t: Date.now() };
-    else delete state.answers[vote.id];
+    const weight = state.answers[vote.id]?.w ?? state.draftWeights[vote.id];
+    delete state.draftWeights[vote.id];
+    if (!choice) delete state.answers[vote.id];
+    else {
+      state.answers[vote.id] = { c: choice, t: Date.now() };
+      if (choice !== 'S' && weight && weight !== 1) state.answers[vote.id].w = weight;
+    }
+    save(Store.KEYS.answers, state.answers);
+  }
+
+  /** Applies to the saved answer, or waits for one if there is none yet. */
+  function setImportance(vote, weight) {
+    const saved = state.answers[vote.id];
+    if (!saved || saved.c === 'S') {
+      state.draftWeights[vote.id] = weight;
+      return;
+    }
+    const { w, ...rest } = saved;
+    state.answers[vote.id] = { ...rest, t: Date.now(), ...(weight === 1 ? {} : { w: weight }) };
     save(Store.KEYS.answers, state.answers);
   }
 
@@ -163,6 +187,23 @@
         'aria-pressed': String(current === code),
         onclick: () => onPick(code),
       }, c.label, h('kbd', { 'aria-hidden': 'true' }, c.key))));
+  }
+
+  function importancePicker(vote) {
+    const saved = state.answers[vote.id];
+    const current = (saved && saved.c !== 'S' ? saved.w : state.draftWeights[vote.id]) || 1;
+    return h('div', { class: 'importance', role: 'group', 'aria-label': 'Importância desta votação para mim (opcional)' },
+      h('span', { class: 'small' }, 'Importância para mim (opcional)'),
+      IMPORTANCE.map(({ weight, label, factor }) => h('button', {
+        type: 'button', 'data-weight': weight, 'aria-pressed': String(current === weight),
+        onclick: (e) => {
+          setImportance(vote, weight);
+          // Updated in place so that focus and open sections are kept.
+          for (const button of e.currentTarget.parentElement.querySelectorAll('button')) {
+            button.setAttribute('aria-pressed', String(button === e.currentTarget));
+          }
+        },
+      }, label, ' ', h('span', { class: 'factor' }, factor))));
   }
 
   function partyPositions(vote) {
@@ -286,6 +327,7 @@
       h('article', { class: 'card' },
         voteHeading(vote),
         documentLinks(vote, Boolean(revealed)),
+        importancePicker(vote),
         choiceButtons(vote, pick),
         revealed ? [
           partyPositions(vote),
@@ -333,21 +375,23 @@
               r.compared < MIN_SAMPLE ? ' · poucos dados' : '')),
             open ? partyBreakdown(r) : null);
         })),
-        h('p', { class: 'small' }, 'Voto igual vale 1 ponto, abstenção de um dos lados vale 0,5, e «a favor» contra «contra» vale 0. A percentagem é a média das votações comparadas. Votações saltadas e ausências do partido não contam. Toque num partido para ver os detalhes.')),
+        h('p', { class: 'small' }, 'Voto igual vale 1 ponto, abstenção de um dos lados vale 0,5, e «a favor» contra «contra» vale 0. A percentagem é a média das votações comparadas, em que cada uma pesa conforme a importância que lhe deu (pouca ×0,5, normal ×1, muita ×2, essencial ×3). Votações saltadas e ausências do partido não contam. Toque num partido para ver os detalhes.')),
     ];
   }
 
   function partyBreakdown(result) {
     const section = (title, value) => {
-      const matches = result.matches.filter((m) => m.value === value);
+      const matches = result.matches.filter((m) => m.value === value)
+        .sort((a, b) => b.weight - a.weight); // most important first, then newest
       if (!matches.length) return null;
       return h('details', {}, h('summary', {}, `${title} (${matches.length})`),
         h('ul', {}, matches.slice(0, 100).map((m) => h('li', {},
-          h('span', { class: 'small' }, `${formatDate(m.vote.d)} · eu: ${CHOICES[m.mine].label} · ${result.party}: ${CHOICES[m.theirs].label}`),
+          h('span', { class: 'small' }, `${formatDate(m.vote.d)} · eu: ${CHOICES[m.mine].label} · ${result.party}: ${CHOICES[m.theirs].label}`,
+            m.weight === 1 ? '' : ` · importância: ${IMPORTANCE.find((i) => i.weight === m.weight).label}`),
           h('span', {}, itemOf(m.vote).t),
           m.vote.ds ? h('span', { class: 'small' }, m.vote.ds) : null,
           link(itemOf(m.vote).pdf, 'Ler o texto')))),
-        matches.length > 100 ? h('p', { class: 'small' }, 'São mostradas as 100 mais recentes.') : null);
+        matches.length > 100 ? h('p', { class: 'small' }, 'São mostradas 100: as mais importantes e recentes.') : null);
     };
     return h('div', { class: 'breakdown' },
       section('Onde discordamos', 0), section('Acordo parcial', 0.5), section('Onde concordamos', 1));
@@ -378,6 +422,7 @@
       rows.slice(0, state.historyLimit).map((vote) => h('article', { class: 'card compact' },
         voteHeading(vote, 'h3'),
         documentLinks(vote, true),
+        importancePicker(vote),
         choiceButtons(vote, (code) => { answer(vote, code); render(); }),
         skipped ? null : h('details', {}, h('summary', {}, 'Como votaram os partidos'), partyPositions(vote)),
         h('button', { type: 'button', class: 'plain', onclick: () => { answer(vote, null); render(); } }, 'Apagar resposta'))),

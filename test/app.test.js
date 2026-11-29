@@ -97,6 +97,20 @@ test('scores agreement, ignoring skipped votes and absent parties', () => {
   assert.equal(y.percent, 50);
 });
 
+test('important votes weigh more, without changing the counts', () => {
+  const votes = [{ id: '1', s: { X: 'F', Y: 'C' } }, { id: '2', s: { X: 'C', Y: 'F' } }];
+  const [first, second] = Score.proximity(votes, { 1: { c: 'F' }, 2: { c: 'F', w: 3 } }, ['X', 'Y']);
+  assert.deepEqual([first.party, first.percent, second.percent], ['Y', 75, 25]);
+  assert.deepEqual([first.compared, first.same, first.opposite], [2, 1, 1]);
+});
+
+test('keeps only known importance values', () => {
+  const clean = Store.cleanAnswers({
+    1: { c: 'F', t: 1, w: 3 }, 2: { c: 'F', t: 1, w: 100 }, 3: { c: 'F', t: 1, w: '2' }, 4: { c: 'S', t: 1, w: 2 },
+  });
+  assert.deepEqual(Object.values(clean).map((a) => a.w), [3, undefined, undefined, undefined]);
+});
+
 test('groups phases', () => {
   assert.equal(Score.stage({ f: 'Votação final global' }), 'principal');
   assert.equal(Score.stage({ f: 'Votação Deliberação' }), 'deliberacao');
