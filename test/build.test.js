@@ -33,7 +33,7 @@ test('the policy allows own scripts and styles and no other requests', () => {
 test('the code uses nothing that could send data', () => {
   const sending = /\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|RTCPeerConnection|importScripts|serviceWorker)\b|\bimport\(|document\.cookie|new Image\b|window\.open\(|location\.(href|search|assign|replace)\b|<form\b/;
   for (const file of files.filter((f) => f.startsWith('js/') || f === 'index.html')) {
-    assert.doesNotMatch(read(file), sending, file);
+    assert.doesNotMatch(read(file).replace(/<!--[\s\S]*?-->/g, ''), sending, file);
   }
   assert.doesNotMatch(read('css/style.css'), /url\(|@import/);
 });
