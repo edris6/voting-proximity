@@ -187,18 +187,28 @@
     return out;
   }
 
-  /** @param {unknown} raw parsed JSON of one official file */
-  function parse(raw, knownParties = []) {
+  /**
+   * Converts one file without completing unanimous votes. Use it to combine
+   * several files and then call fillUnanimous once, with every party known.
+   * @param {unknown} raw parsed JSON of one official file
+   */
+  function convert(raw) {
     const out = emptyDataset();
-    out.parties = [...knownParties];
     if (Array.isArray(raw) && raw.some((x) => x && x.IniId)) parseInitiatives(raw, out);
     else if (raw && raw.AtividadesGerais) parseActivities(raw, out);
     else throw new Error('Formato não reconhecido. Use o ficheiro Iniciativas…_json.txt ou Atividades…_json.txt.');
     if (!out.votes.length) throw new Error('O ficheiro não contém votações.');
+    return out;
+  }
+
+  /** @param {unknown} raw parsed JSON of one official file */
+  function parse(raw, knownParties = []) {
+    const out = convert(raw);
+    out.parties = [...knownParties];
     return fillUnanimous(out);
   }
 
-  const api = { parse, parseDetail, merge, officialUrl };
+  const api = { parse, convert, fillUnanimous, parseDetail, merge, officialUrl };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VPParser = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
