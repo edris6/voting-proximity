@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- The page cannot make network requests: everything comes from this folder. -->
+  <!-- Only this app's own scripts and styles may load. fetch, forms and other origins are blocked. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
   <title>O Meu Voto · Parlamento</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="css/style.css">

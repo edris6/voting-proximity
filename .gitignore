@@ -1,4 +1,5 @@
 .DS_Store
 node_modules/
+dist/
 *_json.txt
 os-meus-votos-*.json

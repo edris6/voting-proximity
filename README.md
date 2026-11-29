@@ -6,7 +6,33 @@ see which party you are closest to. The interface is in European Portuguese.
 ## Run it
 
 Open `index.html` in a browser (double-click it). There is nothing to install
-and no server.
+and no server is needed.
+
+## Put it on a static server
+
+```sh
+node scripts/build.mjs
+```
+
+Upload the contents of `dist/` to any static host, at the root or in a
+subfolder. It holds seven files: one HTML, one CSS and five JS (the vote data is
+`data/votes.js`). Upload `dist/`, not the whole project. To try it locally:
+
+```sh
+python3 -m http.server --bind 127.0.0.1 --directory dist 8000
+```
+
+- Use HTTPS, and preferably a domain or subdomain used only by this app: other
+  pages on the same origin can read its `localStorage`.
+- Answers saved while opening the file from disk do not carry over to the server
+  address. Move them with *Dados* → export, then import.
+- To publish new votes, run the update script, build again and upload.
+- Optional response headers, if your host lets you set them:
+
+  ```
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  ```
 
 ## How it works
 
@@ -27,9 +53,17 @@ and no server.
 
 ## Privacy
 
-There is no backend, account or analytics. A Content Security Policy blocks
-network requests from the page. Answers are kept in `localStorage`. Links marked
-↗ open parlamento.pt in a new tab, and only when you click them.
+There is no backend, account, cookie or analytics. The only requests are for the
+app's own HTML, CSS and JS files. Answers, importance and filters are kept in
+`localStorage` and are never sent anywhere. Imported files are read in the
+browser. A Content Security Policy also blocks `fetch` and similar requests,
+form submissions and anything loaded from other origins.
+
+A server that hosts the app still sees what any web server sees when files are
+requested, such as the IP address, browser name and time.
+
+Links marked ↗ open parlamento.pt in a new tab, only when you click them, and
+without a referrer. Parlamento.pt then knows which document was opened.
 
 Clearing browser data deletes your answers. Some browsers also tie the storage
 of a local page to its location, so export a backup (*Dados*) before moving this
@@ -80,3 +114,4 @@ node --test
 | `js/storage.js` | `localStorage` access |
 | `js/app.js` | interface |
 | `scripts/update-data.mjs` | rebuilds `data/votes.js` |
+| `scripts/build.mjs` | creates `dist/` for a static server |

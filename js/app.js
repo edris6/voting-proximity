@@ -543,7 +543,7 @@
         }, 'Apagar todas as respostas')),
       h('article', { class: 'card' },
         h('h2', {}, 'Privacidade e método'),
-        h('p', {}, 'Não há servidor, contas nem estatísticas, e a aplicação está impedida de fazer pedidos de rede. Só os links com ↗ abrem o site do Parlamento.'),
+        h('p', {}, 'Não há contas, cookies nem estatísticas. A aplicação só carrega os seus próprios ficheiros: as suas respostas ficam neste navegador e nunca são enviadas. Só os links com ↗ abrem o site do Parlamento.'),
         h('p', {}, 'As posições são as registadas pela Assembleia da República, por grupo parlamentar ou partido. Quando um grupo se divide e só há contagens, vale a opção com mais deputados. Votos individuais nomeados e votações em comissão não contam. Esta aplicação não é oficial.')),
     ];
   }
