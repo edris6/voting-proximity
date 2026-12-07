@@ -21,8 +21,6 @@ const PREFIX = 'globalThis.VP_DATA = ';
 const ATTEMPTS = 3;
 const TIMEOUT_MS = 180_000;
 const RETRY_MS = Number(process.env.VP_RETRY_MS ?? 10_000);
-/** Share of the previous votes that must still be present, unless --force. */
-const MIN_KEPT = 0.98;
 
 /**
  * Requests a URL and reads the body with `read`, retrying both: a cut-off
@@ -87,21 +85,49 @@ function serialise({ version, parties, items, votes }) {
   ].join('\n');
 }
 
-/** Returns the current file and its vote ids, or nulls if there is none yet. */
+/** Returns the current file and the parsed snapshot, if any. */
 async function readPrevious(path) {
   let content;
   try {
     content = await readFile(path, 'utf8');
   } catch (error) {
-    if (error.code === 'ENOENT') return { content: null, ids: [] };
+    if (error.code === 'ENOENT') return { content: null, data: null };
     throw error;
   }
   try {
     const json = content.slice(content.indexOf(PREFIX) + PREFIX.length, content.lastIndexOf(';'));
-    return { content, ids: JSON.parse(json).votes.map((v) => v.id) };
+    const data = JSON.parse(json);
+    if (!Array.isArray(data.votes) || !Array.isArray(data.parties) || !data.items
+        || data.votes.some((vote) => typeof vote?.id !== 'string')) throw new Error('Invalid snapshot');
+    return { content, data };
   } catch {
-    return { content, ids: null }; // unreadable
+    return { content, data: null }; // unreadable
   }
+}
+
+/** Session bounds come from the official initiative records, not download size. */
+function initiativeScope(raw) {
+  if (!Array.isArray(raw) || !raw.length) return null;
+  const { IniLeg: legislature, IniSel: session } = raw[0] ?? {};
+  if (!/^[IVXLCDM]+$/.test(legislature) || !/^[1-9]\d*$/.test(session)
+      || !raw.every((i) => i?.IniId && i.IniLeg === legislature && i.IniSel === session)) return null;
+  return { legislature, session: Number(session) };
+}
+
+/** A session-only export can omit older initiatives, but never votes from its own session. */
+function carryEarlierInitiatives(previous, missing, fresh, parts) {
+  const sources = parts.filter(({ initiatives }) => initiatives);
+  if (sources.length !== 1 || !sources[0].scope) return null;
+  const { legislature, session } = sources[0].scope;
+  const items = Object.create(null);
+  for (const vote of missing) {
+    const item = previous.items[vote.i];
+    const older = item?.n?.match(/\/([IVXLCDM]+)\/([1-9]\d*)\.ª$/);
+    if (!/^I\d+$/.test(vote.i) || !older || older[1] !== legislature
+        || Number(older[2]) >= session || Object.hasOwn(fresh.items, vote.i)) return null;
+    items[vote.i] = item;
+  }
+  return Parser.merge({ parties: previous.parties, items, votes: missing }, fresh);
 }
 
 async function main(args) {
@@ -117,26 +143,38 @@ async function main(args) {
   // Both datasets are fetched at the same time, and each one is converted as
   // soon as it arrives so that the large original can be freed.
   const sources = files.length ? files.map((f) => () => readLocal(f)) : PAGES.map((p) => () => download(p));
-  const parts = await Promise.all(sources.map(async (load) => Parser.convert(await load())));
-  const data = Parser.fillUnanimous(Parser.merge(...parts));
-  const content = serialise(data);
-
+  const parts = await Promise.all(sources.map(async (load) => {
+    const raw = await load();
+    return { data: Parser.convert(raw), initiatives: Array.isArray(raw), scope: initiativeScope(raw) };
+  }));
+  let data = Parser.merge(...parts.map((part) => part.data));
   const previous = await readPrevious(output);
+  if (!force && previous.content !== null && !previous.data) {
+    throw new Error(`Não consigo ler ${output}. Use --force para o substituir.`);
+  }
+
+  const known = new Set(previous.data?.votes.map((v) => v.id) ?? []);
+  const current = new Set(data.votes.map((v) => v.id));
+  const missing = (previous.data?.votes ?? []).filter((v) => !current.has(v.id));
+  let carried = 0;
+  if (!force && missing.length) {
+    const retained = carryEarlierInitiatives(previous.data, missing, data, parts);
+    if (!retained) {
+      throw new Error(`Os novos dados perdem ${missing.length} de ${known.size} votações. Nada foi alterado. `
+        + 'Se for esperado (nova legislatura), use --force.');
+    }
+    data = retained;
+    carried = missing.length;
+  }
+
+  const content = serialise(Parser.fillUnanimous(data));
   if (previous.content === content) {
     console.log(`Sem alterações: ${data.votes.length} votações.`);
     return;
   }
-
-  const current = new Set(data.votes.map((v) => v.id));
-  const known = new Set(previous.ids ?? []);
-  const lost = [...known].filter((id) => !current.has(id)).length;
+  if (carried) console.log(`Mantidas ${carried} votações de sessões anteriores da mesma legislatura.`);
   const added = data.votes.filter((v) => !known.has(v.id)).length;
-  if (!force && (previous.ids === null || lost > known.size * (1 - MIN_KEPT))) {
-    throw new Error(previous.ids === null
-      ? `Não consigo ler ${output}. Use --force para o substituir.`
-      : `Os novos dados perdem ${lost} de ${known.size} votações. Nada foi alterado. `
-        + 'Se for esperado (nova legislatura), use --force.');
-  }
+  const lost = missing.length - carried;
 
   await mkdir(dirname(output), { recursive: true });
   await writeFile(`${output}.tmp`, content);

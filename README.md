@@ -93,8 +93,10 @@ read its files). There are two ways to update it:
    nearly all of it waiting for parlamento.pt to prepare its 100 MB file. The
    server offers no way to ask whether it changed, so every run downloads it
    (compressed). Both datasets are fetched at once, with up to three attempts per
-   request. If the new data would drop more than 2% of the earlier votes, nothing
-   is written unless you add `--force`.
+   request. If the initiatives export covers a single session, the importer can
+   keep missing initiative votes from earlier sessions of the same legislature.
+   It refuses to write if any other earlier vote would be dropped, unless you
+   add `--force`.
 
 ## Automatic updates with GitHub Actions
 

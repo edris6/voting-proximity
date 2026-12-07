@@ -113,3 +113,60 @@ test('gives up with an error after repeated failures', () => {
   assert.match(result.stderr, /3 tentativas/);
   assert.throws(() => statSync(out));
 });
+
+const sessionInitiatives = (ids, session, legislature = 'XVII') => initiatives(ids).map((entry) => ({
+  ...entry, IniId: String(session), IniNr: String(session), IniLeg: legislature, IniSel: String(session),
+}));
+
+test('keeps older initiative votes and their items for a same-legislature session-only export', () => {
+  const out = path.join(dir, 'session.js');
+  const old = sessionInitiatives(ids, 1);
+  const recent = sessionInitiatives([101], 2);
+  const aFile = file('session-a.json', activities);
+  const full = file('session-full.json', [...old, ...recent]);
+  assert.equal(run([full, aFile, `--out=${out}`]).status, 0);
+  const before = load(out);
+  const partial = file('session-partial.json', sessionInitiatives([101, 102], 2));
+  const result = run([partial, aFile, `--out=${out}`]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Mantidas 100 votações/);
+  assert.match(result.stdout, /1 novas, 0 removidas/);
+  const after = load(out);
+  const byId = new Map(after.votes.map((vote) => [vote.id, vote]));
+  for (const vote of before.votes) assert.deepEqual(byId.get(vote.id), vote);
+  assert.deepEqual(after.items.I1, before.items.I1);
+  assert.equal(byId.get('102').i, 'I2');
+  const rerun = run([partial, aFile, `--out=${out}`]);
+  assert.equal(rerun.status, 0, rerun.stderr);
+  assert.match(rerun.stdout, /Sem alterações/);
+
+  const corrected = sessionInitiatives([101, 102], 2);
+  corrected[0].IniEventos[0].Votacao[1].resultado = 'Rejeitado';
+  const fullAgain = file('session-full-again.json', [...old, ...corrected]);
+  const restored = run([fullAgain, aFile, `--out=${out}`]);
+  assert.equal(restored.status, 0, restored.stderr);
+  assert.doesNotMatch(restored.stdout, /Mantidas/);
+  assert.equal(load(out).votes.find((vote) => vote.id === '102').r, 'Rejeitado');
+});
+
+test('rejects empty or incomplete current sessions, missing activities and legislature changes', () => {
+  const out = path.join(dir, 'session-guard.js');
+  const aFile = file('guard-a.json', activities);
+  const complete = file('guard-full.json', [...sessionInitiatives(ids, 1), ...sessionInitiatives([101], 2)]);
+  assert.equal(run([complete, aFile, `--out=${out}`]).status, 0);
+  const before = readFileSync(out, 'utf8');
+  const partial = file('guard-partial.json', sessionInitiatives([101, 102], 2));
+  const cases = [
+    [file('guard-empty.json', []), aFile],
+    [file('guard-truncated.json', sessionInitiatives([102], 2)), aFile],
+    [partial],
+    [file('guard-new-leg.json', sessionInitiatives([102], 2, 'XVIII')), aFile],
+  ];
+  for (const inputs of cases) {
+    const result = run([...inputs, `--out=${out}`]);
+    assert.equal(result.status, 1, result.stdout);
+    assert.equal(readFileSync(out, 'utf8'), before);
+  }
+  assert.equal(run([partial, aFile, `--out=${out}`, '--force']).status, 0);
+  assert.deepEqual(load(out).votes.map((vote) => vote.id), ['900', '102', '101']);
+});
